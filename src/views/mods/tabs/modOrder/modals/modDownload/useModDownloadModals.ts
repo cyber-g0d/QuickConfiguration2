@@ -121,10 +121,20 @@ export function useModDownloadModals(options: {
         ...resp,
         url: `https://www.nexusmods.com/${resp.gameDomain}/mods/${resp.gameScopedId}`,
       };
-      const cdnLinks = await NexusMods.api.nxmRequestDownloadLinks(
-        apiKey,
-        nxmLink,
-      );
+      let cdnLinks: NexusModsDownloadLink[];
+      try {
+        cdnLinks = await NexusMods.api.nxmRequestDownloadLinks(apiKey, nxmLink);
+      } catch (err) {
+        if (isPremiumOnlyError(err)) {
+          await openFilesPageInBrowser(
+            downloadSource.gameDomain,
+            downloadSource.gameScopedId,
+            downloadSource.fileId,
+          );
+          return;
+        }
+        throw err;
+      }
 
       await loadingModalState.close();
       if (!cdnLinks || cdnLinks.length == 0) {
@@ -149,8 +159,10 @@ export function useModDownloadModals(options: {
   const openFilesPageInBrowser = async (
     gameDomain: string,
     gameScopedId: number,
+    fileId?: number,
   ) => {
-    const filesUrl = `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}?tab=files`;
+    const fileParam = fileId != null ? `&file_id=${fileId}` : "";
+    const filesUrl = `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}?tab=files${fileParam}`;
     useToastsStore
       .getState()
       .addToast(
@@ -159,6 +171,14 @@ export function useModDownloadModals(options: {
         "secondary",
       );
     await open(filesUrl);
+  };
+
+  const isPremiumOnlyError = (error: unknown): boolean => {
+    const message = commandErrorToString(error as AnyError);
+    return (
+      message.includes("You don't have permission") ||
+      message.includes("status 403")
+    );
   };
 
   const updateMod = async (modKey: string) => {
@@ -256,12 +276,21 @@ export function useModDownloadModals(options: {
         url: `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}`,
       };
 
-      const cdnLinks = await NexusMods.api.requestDownloadLinks(
-        apiKey,
-        gameDomain,
-        String(gameScopedId),
-        latestFileId,
-      );
+      let cdnLinks: NexusModsDownloadLink[];
+      try {
+        cdnLinks = await NexusMods.api.requestDownloadLinks(
+          apiKey,
+          gameDomain,
+          String(gameScopedId),
+          latestFileId,
+        );
+      } catch (err) {
+        if (isPremiumOnlyError(err)) {
+          await openFilesPageInBrowser(gameDomain, gameScopedId, latestFileId);
+          return;
+        }
+        throw err;
+      }
 
       await loadingModalState.close();
       if (!cdnLinks || cdnLinks.length == 0) {
