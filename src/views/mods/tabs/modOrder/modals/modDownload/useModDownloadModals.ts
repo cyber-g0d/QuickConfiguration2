@@ -287,6 +287,16 @@ export function useModDownloadModals(options: {
       } catch (err) {
         if (isPremiumOnlyError(err)) {
           await openFilesPageInBrowser(gameDomain, gameScopedId, latestFileId);
+          useModsStore
+            .getState()
+            .setMod(modKey, (mod) => ({ ...mod, nexusFileId: latestFileId }));
+          useToastsStore
+            .getState()
+            .addToast(
+              t("mods.modOrderTab.toasts.fileTracked"),
+              mod.title,
+              "success",
+            );
           try {
             const modFiles = await fetchModFiles();
             const pickedModfile =
@@ -297,16 +307,6 @@ export function useModDownloadModals(options: {
                 modFiles,
               );
             useNexusModsStore.getState().addOrUpdateModfile(pickedModfile);
-            useModsStore
-              .getState()
-              .setMod(modKey, (mod) => ({ ...mod, nexusFileId: latestFileId }));
-            useToastsStore
-              .getState()
-              .addToast(
-                t("mods.modOrderTab.toasts.fileTracked"),
-                pickedModfile.name,
-                "success",
-              );
           } catch (pickupErr) {
             console.error(pickupErr);
           }
