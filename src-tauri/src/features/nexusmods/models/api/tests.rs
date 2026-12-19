@@ -391,3 +391,31 @@ fn test_parse_download_links_as_array() {
         "https://cf-files.nexusmods.com/cdn/2590/546/example.zip?md5=abc"
     );
 }
+
+#[test]
+fn test_parse_download_links_error_object() {
+    let test_str = indoc! {r#"
+        {
+          "code": 404,
+          "message": "File not found."
+        }
+    "#};
+    let result = parse_download_links(test_str);
+    assert!(result.is_err());
+    let err = result.unwrap_err();
+    assert!(
+        err.to_string().contains("File not found."),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_parse_download_links_unknown_object() {
+    let test_str = indoc! {r#"
+        {
+          "foo": "bar"
+        }
+    "#};
+    let result = parse_download_links(test_str);
+    assert!(result.is_err());
+}

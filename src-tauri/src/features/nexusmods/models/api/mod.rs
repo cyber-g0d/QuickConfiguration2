@@ -229,14 +229,25 @@ pub struct DownloadLink {
 /// in an object under the `links` key.
 pub fn parse_download_links(body: &str) -> anyhow::Result<Vec<DownloadLink>> {
     let value: serde_json::Value = serde_json::from_str(body)?;
-    let items: Vec<serde_json::Value> = match value {
-        serde_json::Value::Array(items) => items,
-        serde_json::Value::Object(map) => map
-            .get("links")
-            .and_then(serde_json::Value::as_array)
-            .cloned()
-            .ok_or_else(|| anyhow!("Unexpected download links response"))?,
-        _ => return Err(anyhow!("Unexpected download links response")),
-    };
-    Ok(serde_json::from_value(serde_json::Value::Array(items))?)
+    match value {
+        serde_json::Value::Array(items) => {
+            serde_json::from_value(serde_json::Value::Array(items)).map_err(Into::into)
+        }
+        serde_json::Value::Object(map) => {
+            if map.contains_key("code") {
+                let message = map
+                    .get("message")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("Unknown NexusMods API error");
+                return Err(anyhow!("Download links request failed: {message}"));
+            }
+            let items = map
+                .get("links")
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .ok_or_else(|| anyhow!("Unexpected download links response: {body}"))?;
+            serde_json::from_value(serde_json::Value::Array(items)).map_err(Into::into)
+        }
+        _ => Err(anyhow!("Unexpected download links response: {body}")),
+    }
 }

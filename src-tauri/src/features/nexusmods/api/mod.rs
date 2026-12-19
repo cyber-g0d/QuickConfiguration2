@@ -225,6 +225,15 @@ impl NexusModsAPI {
             .await?;
         self.rate_limit = NexusModsAPI::extract_ratelimit_headers(resp.headers()).ok();
 
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text_with_charset("utf-8").await?;
+            log::error!("Download links request failed with status {status}: {body}");
+            return Err(anyhow!(
+                "Download links request failed with status {status}: {body}"
+            ));
+        }
+
         let body = resp.text_with_charset("utf-8").await?;
         log::trace!("Server response: {:?}", body);
         let download_links = api::parse_download_links(&body)?;
