@@ -287,6 +287,29 @@ export function useModDownloadModals(options: {
       } catch (err) {
         if (isPremiumOnlyError(err)) {
           await openFilesPageInBrowser(gameDomain, gameScopedId, latestFileId);
+          try {
+            const modFiles = await fetchModFiles();
+            const pickedModfile =
+              await NexusMods.api.getModFileInfoFromModFiles(
+                gameDomain,
+                gameScopedId,
+                latestFileId,
+                modFiles,
+              );
+            useNexusModsStore.getState().addOrUpdateModfile(pickedModfile);
+            useModsStore
+              .getState()
+              .setMod(modKey, (mod) => ({ ...mod, nexusFileId: latestFileId }));
+            useToastsStore
+              .getState()
+              .addToast(
+                t("mods.modOrderTab.toasts.fileTracked"),
+                pickedModfile.name,
+                "success",
+              );
+          } catch (pickupErr) {
+            console.error(pickupErr);
+          }
           return;
         }
         throw err;
